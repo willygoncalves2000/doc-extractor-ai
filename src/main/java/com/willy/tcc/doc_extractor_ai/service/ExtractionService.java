@@ -8,6 +8,8 @@ import com.willy.tcc.doc_extractor_ai.entity.Document;
 import com.willy.tcc.doc_extractor_ai.entity.ExtractionResult;
 import com.willy.tcc.doc_extractor_ai.enums.ExtractionApproach;
 import com.willy.tcc.doc_extractor_ai.enums.LlmModel;
+import com.willy.tcc.doc_extractor_ai.llm.LlmClient;
+import com.willy.tcc.doc_extractor_ai.llm.LlmClientResolver;
 import com.willy.tcc.doc_extractor_ai.mapper.ExtractionResultMapper;
 import com.willy.tcc.doc_extractor_ai.repository.DocumentRepository;
 import com.willy.tcc.doc_extractor_ai.repository.ExtractionResultRepository;
@@ -29,6 +31,7 @@ public class ExtractionService {
     private final ExtractionResultRepository extractionResultRepository;
 
     private final ExtractionInpuStrategyResolver strategyResolver;
+    private final LlmClientResolver llmClientResolver;
 
     public ExtractionExecutionResponse execute(UUID documentId, ExtractionRequest request) {
 
@@ -52,6 +55,19 @@ public class ExtractionService {
         );
     }
 
+    /**
+     * Executa uma única combinação de modelo + abordagem
+     *
+     * Exemplo:
+     * - GPT + OCR_TEXT
+     * - GEMINI + RAW_DOCUMENT
+     * - DEEPSEEK + OCR_WITH_COORDINATES
+     *
+     * @param document
+     * @param model
+     * @param approach
+     * @return
+     */
     private ExtractionResult executeSingleExtraction(
             Document document,
             LlmModel model,
@@ -59,22 +75,18 @@ public class ExtractionService {
     ) {
         long start = System.currentTimeMillis();
 
+        // Seleciona a strategy responsável por preparar a entrada da abordagem escolhida.
         ExtractionInputStrategy strategy = strategyResolver.resolve(approach);
 
+        // Prepara a entrada que será enviada para a LLM.
         String preparedInput = strategy.prepareInput(document);
 
-        String fakeJson = """
-                {
-                  "message": "Resultado simulado de extração",
-                  "model": "%s",
-                  "approach": "%s",
-                  "preparedInput": "%s"
-                }
-                """.formatted(
-                        model,
-                        approach,
-                        preparedInput.replace("\n", "\\n").replace("\"","\\\"")
-                );
+        // Seleciona o cliente LLM correspondente ao modelo escolhido.
+        LlmClient llmClient = llmClientResolver.resolve(model);
+
+        // Executa a extração. Por enquanto, as implementações são simuladas.
+        String llmResponse = llmClient.extract(preparedInput);
+
         int responseTimeMs = (int) (System.currentTimeMillis() - start);
 
         ExtractionResult result = ExtractionResult.builder()
@@ -82,7 +94,7 @@ public class ExtractionService {
                 .document(document)
                 .model(model)
                 .approach(approach)
-                .resultJson(fakeJson)
+                .resultJson(llmResponse)
                 .responseTimeMs(responseTimeMs)
                 .createdAt(LocalDateTime.now())
                 .build();
