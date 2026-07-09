@@ -1,14 +1,9 @@
 package com.willy.tcc.doc_extractor_ai.llm;
 
 import com.willy.tcc.doc_extractor_ai.enums.LlmModel;
+import com.willy.tcc.doc_extractor_ai.input.ExtractionInput;
 import org.springframework.stereotype.Component;
 
-/**
- * Implementação simulada do cliente DeepSeek.
- *
- * Mantemos essa classe separada para que cada provedor de LLM
- * possa evoluir de forma independente no futuro.
- */
 @Component
 public class FakeDeepSeekClient implements LlmClient {
 
@@ -18,13 +13,7 @@ public class FakeDeepSeekClient implements LlmClient {
     }
 
     @Override
-    public String extract(String input) {
-        return """
-                {
-                  "provider": "DEEPSEEK",
-                  "message": "Resposta simulada do modelo DeepSeek",
-                  "inputReceived": "%s"
-                }
-                """.formatted(input.replace("\n", "\\n").replace("\"", "\\\""));
+    public String extract(String prompt, ExtractionInput input) {
+        return FakeLlmResponseFactory.build("DEEPSEEK", input);
     }
 }

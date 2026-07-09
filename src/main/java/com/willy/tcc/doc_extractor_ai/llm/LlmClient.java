@@ -2,6 +2,7 @@ package com.willy.tcc.doc_extractor_ai.llm;
 
 
 import com.willy.tcc.doc_extractor_ai.enums.LlmModel;
+import com.willy.tcc.doc_extractor_ai.input.ExtractionInput;
 
 /**
  * Contrato base para qualquer cliente de LLM utilizado pela aplicação.
@@ -22,11 +23,10 @@ public interface LlmClient {
     LlmModel getModel();
 
     /**
-     * Executa a extração de dados a partir de uma entrada já preparada.
+     * Executa a extração de dados usando o prompt final e a entrada preparada.
      *
-     * @param input conteúdo preparado pela strategy da abordagem
-     * @return resposta da LLM em formato textual/JSON
+     * O prompt contém as instruções textuais.
+     * A entrada preparada pode conter texto, arquivo bruto ou conteúdo estruturado.
      */
-
-    String extract(String input);
+    String extract(String prompt, ExtractionInput input);
 }

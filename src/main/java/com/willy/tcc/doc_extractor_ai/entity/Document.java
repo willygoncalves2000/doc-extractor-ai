@@ -23,8 +23,17 @@ public class Document {
 
     private String name;
 
+    @Column(name = "stored_file_name")
+    private String storedFileName;
+
     @Column(name = "file_path")
     private String filePath;
+
+    @Column(name = "content_type")
+    private String contentType;
+
+    @Column(name = "size_bytes")
+    private Long sizeBytes;
 
     @Column(name = "created_at")
     private LocalDateTime createdAt;

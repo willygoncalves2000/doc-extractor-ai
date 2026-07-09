@@ -1,20 +1,25 @@
 package com.willy.tcc.doc_extractor_ai.service;
 
-
 import com.willy.tcc.doc_extractor_ai.dto.ExtractionExecutionResponse;
+import com.willy.tcc.doc_extractor_ai.dto.ExtractionPreparedInputResponse;
 import com.willy.tcc.doc_extractor_ai.dto.ExtractionRequest;
 import com.willy.tcc.doc_extractor_ai.dto.ExtractionResultResponse;
 import com.willy.tcc.doc_extractor_ai.entity.Document;
+import com.willy.tcc.doc_extractor_ai.entity.ExtractionExecution;
 import com.willy.tcc.doc_extractor_ai.entity.ExtractionResult;
 import com.willy.tcc.doc_extractor_ai.enums.ExtractionApproach;
+import com.willy.tcc.doc_extractor_ai.enums.ExtractionExecutionStatus;
+import com.willy.tcc.doc_extractor_ai.enums.ExtractionResultStatus;
 import com.willy.tcc.doc_extractor_ai.enums.LlmModel;
+import com.willy.tcc.doc_extractor_ai.input.ExtractionInput;
 import com.willy.tcc.doc_extractor_ai.llm.LlmClient;
 import com.willy.tcc.doc_extractor_ai.llm.LlmClientResolver;
 import com.willy.tcc.doc_extractor_ai.mapper.ExtractionResultMapper;
-import com.willy.tcc.doc_extractor_ai.repository.DocumentRepository;
+import com.willy.tcc.doc_extractor_ai.prompt.ExtractionPromptBuilder;
+import com.willy.tcc.doc_extractor_ai.repository.ExtractionExecutionRepository;
 import com.willy.tcc.doc_extractor_ai.repository.ExtractionResultRepository;
-import com.willy.tcc.doc_extractor_ai.strategy.ExtractionInpuStrategyResolver;
 import com.willy.tcc.doc_extractor_ai.strategy.ExtractionInputStrategy;
+import com.willy.tcc.doc_extractor_ai.strategy.ExtractionInputStrategyResolver;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -27,74 +32,181 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class ExtractionService {
 
-    private final DocumentRepository documentRepository;
-    private final ExtractionResultRepository extractionResultRepository;
+    private static final int PREPARED_INPUT_PREVIEW_LIMIT = 1000;
 
-    private final ExtractionInpuStrategyResolver strategyResolver;
+    private final DocumentService documentService;
+    private final ExtractionExecutionRepository extractionExecutionRepository;
+    private final ExtractionResultRepository extractionResultRepository;
+    private final ExtractionInputStrategyResolver strategyResolver;
     private final LlmClientResolver llmClientResolver;
+    private final ExtractionPromptBuilder promptBuilder;
+    private final LlmResponseValidator llmResponseValidator;
+    private final TextNormalizationService textNormalizationService;
 
     public ExtractionExecutionResponse execute(UUID documentId, ExtractionRequest request) {
+        Document document = documentService.findById(documentId);
+        List<LlmModel> models = resolveModels(request == null ? null : request.models());
+        List<ExtractionApproach> approaches = resolveApproaches(request == null ? null : request.approaches());
 
-        // Busca o documento no Banco de Dados
-        Document document = documentRepository.findById(documentId)
-                .orElseThrow(() -> new RuntimeException("Documento não encontrado"));
+        ExtractionExecution execution = extractionExecutionRepository.save(ExtractionExecution.builder()
+                .id(UUID.randomUUID())
+                .document(document)
+                .status(ExtractionExecutionStatus.RUNNING)
+                .requestedModels(models.toString())
+                .requestedApproaches(approaches.toString())
+                .totalResults(models.size() * approaches.size())
+                .successfulResults(0)
+                .failedResults(0)
+                .startedAt(LocalDateTime.now())
+                .build());
 
-        List<LlmModel> models = resolveModels(request.models());
-        List<ExtractionApproach> approaches = resolveApproaches(request.approaches());
-
-        List<ExtractionResultResponse> results = models.stream()
+        List<ExtractionResult> results = models.stream()
                 .flatMap(model -> approaches.stream()
-                        .map(approach -> executeSingleExtraction(document, model, approach)))
+                        .map(approach -> executeSingleExtraction(execution, document, model, approach)))
+                .toList();
+
+        long successfulResults = results.stream()
+                .filter(result -> result.getStatus() == ExtractionResultStatus.SUCCESS)
+                .count();
+        int failedResults = results.size() - (int) successfulResults;
+
+        execution.setSuccessfulResults((int) successfulResults);
+        execution.setFailedResults(failedResults);
+        execution.setCompletedAt(LocalDateTime.now());
+        execution.setStatus(resolveExecutionStatus(results.size(), (int) successfulResults, failedResults));
+        extractionExecutionRepository.save(execution);
+
+        List<ExtractionResultResponse> responseResults = results.stream()
                 .map(ExtractionResultMapper::toResponse)
                 .toList();
 
         return new ExtractionExecutionResponse(
+                execution.getId(),
                 document.getId(),
+                execution.getStatus(),
                 results.size(),
-                results
+                execution.getSuccessfulResults(),
+                execution.getFailedResults(),
+                execution.getStartedAt(),
+                execution.getCompletedAt(),
+                responseResults
         );
     }
 
-    /**
-     * Executa uma única combinação de modelo + abordagem
-     *
-     * Exemplo:
-     * - GPT + OCR_TEXT
-     * - GEMINI + RAW_DOCUMENT
-     * - DEEPSEEK + OCR_WITH_COORDINATES
-     *
-     * @param document
-     * @param model
-     * @param approach
-     * @return
-     */
+    public List<ExtractionResultResponse> listResultsByDocument(UUID documentId) {
+        documentService.findById(documentId);
+
+        return extractionResultRepository.findByDocumentId(documentId)
+                .stream()
+                .map(ExtractionResultMapper::toResponse)
+                .toList();
+    }
+
+    public ExtractionPreparedInputResponse getPreparedInput(UUID documentId, UUID resultId) {
+        documentService.findById(documentId);
+
+        ExtractionResult result = extractionResultRepository.findById(resultId)
+                .orElseThrow(() -> new com.willy.tcc.doc_extractor_ai.exception.ResourceNotFoundException(
+                        "Resultado de extracao nao encontrado"
+                ));
+
+        if (!result.getDocument().getId().equals(documentId)) {
+            throw new com.willy.tcc.doc_extractor_ai.exception.ResourceNotFoundException(
+                    "Resultado de extracao nao encontrado para este documento"
+            );
+        }
+
+        String normalizedPreparedInput = textNormalizationService.normalize(result.getPreparedInput());
+
+        return new ExtractionPreparedInputResponse(
+                result.getId(),
+                result.getExecution() == null ? null : result.getExecution().getId(),
+                result.getDocument().getId(),
+                result.getModel(),
+                result.getApproach(),
+                result.getInputType(),
+                normalizedPreparedInput == null ? null : normalizedPreparedInput.length(),
+                normalizedPreparedInput
+        );
+    }
+
     private ExtractionResult executeSingleExtraction(
+            ExtractionExecution execution,
             Document document,
             LlmModel model,
             ExtractionApproach approach
     ) {
         long start = System.currentTimeMillis();
+        ExtractionInput preparedInput = null;
+        String prompt = null;
 
-        // Seleciona a strategy responsável por preparar a entrada da abordagem escolhida.
-        ExtractionInputStrategy strategy = strategyResolver.resolve(approach);
+        try {
+            ExtractionInputStrategy strategy = strategyResolver.resolve(approach);
+            preparedInput = strategy.prepareInput(document);
+            preparedInput = normalizePreparedInput(preparedInput);
+            prompt = promptBuilder.buildPrompt(model, approach, preparedInput);
 
-        // Prepara a entrada que será enviada para a LLM.
-        String preparedInput = strategy.prepareInput(document);
+            LlmClient llmClient = llmClientResolver.resolve(model);
+            String llmResponse = llmClient.extract(prompt, preparedInput);
+            String validatedResponse = llmResponseValidator.validateAndNormalize(llmResponse);
 
-        // Seleciona o cliente LLM correspondente ao modelo escolhido.
-        LlmClient llmClient = llmClientResolver.resolve(model);
+            return saveResult(
+                    execution,
+                    document,
+                    model,
+                    approach,
+                    preparedInput,
+                    prompt,
+                    validatedResponse,
+                    null,
+                    ExtractionResultStatus.SUCCESS,
+                    start
+            );
+        } catch (Exception exception) {
+            return saveResult(
+                    execution,
+                    document,
+                    model,
+                    approach,
+                    preparedInput,
+                    prompt,
+                    null,
+                    exception.getMessage(),
+                    ExtractionResultStatus.FAILED,
+                    start
+            );
+        }
+    }
 
-        // Executa a extração. Por enquanto, as implementações são simuladas.
-        String llmResponse = llmClient.extract(preparedInput);
-
+    private ExtractionResult saveResult(
+            ExtractionExecution execution,
+            Document document,
+            LlmModel model,
+            ExtractionApproach approach,
+            ExtractionInput input,
+            String prompt,
+            String resultJson,
+            String errorMessage,
+            ExtractionResultStatus status,
+            long start
+    ) {
         int responseTimeMs = (int) (System.currentTimeMillis() - start);
+        String preparedInput = serializePreparedInput(input);
 
         ExtractionResult result = ExtractionResult.builder()
                 .id(UUID.randomUUID())
                 .document(document)
+                .execution(execution)
                 .model(model)
                 .approach(approach)
-                .resultJson(llmResponse)
+                .status(status)
+                .inputType(input == null ? null : input.type())
+                .prompt(prompt)
+                .preparedInput(preparedInput)
+                .preparedInputPreview(buildPreview(preparedInput))
+                .preparedInputSize(preparedInput == null ? null : preparedInput.length())
+                .resultJson(resultJson)
+                .errorMessage(errorMessage)
                 .responseTimeMs(responseTimeMs)
                 .createdAt(LocalDateTime.now())
                 .build();
@@ -102,9 +214,79 @@ public class ExtractionService {
         return extractionResultRepository.save(result);
     }
 
+    private String serializePreparedInput(ExtractionInput input) {
+        if (input == null) {
+            return null;
+        }
+
+        return switch (input.type()) {
+            case RAW_FILE -> """
+                    {
+                      "type": "RAW_FILE",
+                      "filePath": "%s",
+                      "mimeType": "%s"
+                    }
+                    """.formatted(escapeJson(input.filePath()), escapeJson(input.mimeType()));
+
+            case TEXT -> input.text();
+
+            case TEXT_WITH_COORDINATES -> input.structuredContent();
+        };
+    }
+
+    private ExtractionInput normalizePreparedInput(ExtractionInput input) {
+        if (input == null) {
+            return null;
+        }
+
+        return new ExtractionInput(
+                input.type(),
+                textNormalizationService.normalize(input.text()),
+                input.filePath(),
+                input.mimeType(),
+                textNormalizationService.normalize(input.structuredContent())
+        );
+    }
+
+    private String buildPreview(String value) {
+        if (value == null || value.length() <= PREPARED_INPUT_PREVIEW_LIMIT) {
+            return value;
+        }
+
+        return value.substring(0, PREPARED_INPUT_PREVIEW_LIMIT) + "...";
+    }
+
+    private String escapeJson(String value) {
+        if (value == null) {
+            return "";
+        }
+
+        return value
+                .replace("\\", "\\\\")
+                .replace("\"", "\\\"")
+                .replace("\r", "\\r")
+                .replace("\n", "\\n");
+    }
+
+    private ExtractionExecutionStatus resolveExecutionStatus(
+            int totalResults,
+            int successfulResults,
+            int failedResults
+    ) {
+        if (successfulResults == totalResults) {
+            return ExtractionExecutionStatus.COMPLETED;
+        }
+
+        if (failedResults == totalResults) {
+            return ExtractionExecutionStatus.FAILED;
+        }
+
+        return ExtractionExecutionStatus.PARTIAL_SUCCESS;
+    }
+
     private List<LlmModel> resolveModels(List<LlmModel> models) {
         if (models == null || models.isEmpty()) {
-            return Arrays.asList(LlmModel.values());
+            return List.of(LlmModel.GPT);
         }
 
         return models;

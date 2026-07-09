@@ -2,13 +2,17 @@ package com.willy.tcc.doc_extractor_ai.strategy;
 
 import com.willy.tcc.doc_extractor_ai.entity.Document;
 import com.willy.tcc.doc_extractor_ai.enums.ExtractionApproach;
+import com.willy.tcc.doc_extractor_ai.enums.ExtractionInputType;
+import com.willy.tcc.doc_extractor_ai.input.ExtractionInput;
+import com.willy.tcc.doc_extractor_ai.service.PdfTextExtractionService;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
-/*
-Classe responsável pela abordagem "OCR_WITH_COORDINATES"  -> extrair texto e coordenadas e enviar a LLM
- */
 @Component
+@RequiredArgsConstructor
 public class OcrWithCoordinatesStrategy implements ExtractionInputStrategy {
+
+    private final PdfTextExtractionService pdfTextExtractionService;
 
     @Override
     public ExtractionApproach getApproach() {
@@ -16,15 +20,15 @@ public class OcrWithCoordinatesStrategy implements ExtractionInputStrategy {
     }
 
     @Override
-    public String prepareInput(Document document) {
-        return """
-                Entrada simulada para abordagem OCR_WITH_COORDINATES.
-                Texto e coordenadas simuladas do documento: %s
-                
-                [
-                  { "text": "Nome", "x": 10, "y": 20 },
-                  { "text": "Willy Gonçalves", "x": 80, "y": 20 }
-                ]
-                """.formatted(document.getName());
+    public ExtractionInput prepareInput(Document document) {
+        String structuredContent = pdfTextExtractionService.extractTextWithCoordinates(document.getFilePath());
+
+        return new ExtractionInput(
+                ExtractionInputType.TEXT_WITH_COORDINATES,
+                null,
+                null,
+                null,
+                structuredContent
+        );
     }
 }

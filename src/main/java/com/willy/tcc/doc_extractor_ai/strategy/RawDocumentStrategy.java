@@ -2,12 +2,16 @@ package com.willy.tcc.doc_extractor_ai.strategy;
 
 import com.willy.tcc.doc_extractor_ai.entity.Document;
 import com.willy.tcc.doc_extractor_ai.enums.ExtractionApproach;
+import com.willy.tcc.doc_extractor_ai.enums.ExtractionInputType;
+import com.willy.tcc.doc_extractor_ai.input.ExtractionInput;
 import org.springframework.stereotype.Component;
 
-/*
-Classe responsável pela abordagem "RAW_DOCUMENT" -> Enviar documento "puro" para a LLM
+/**
+ * Strategy responsável pela abordagem de documento bruto.
+ *
+ * Nesta abordagem, não extraímos texto previamente.
+ * O arquivo original será enviado futuramente para uma LLM multimodal.
  */
-
 @Component
 public class RawDocumentStrategy implements ExtractionInputStrategy {
 
@@ -17,11 +21,13 @@ public class RawDocumentStrategy implements ExtractionInputStrategy {
     }
 
     @Override
-    public String prepareInput(Document document) {
-        return """
-                Entrada simulada para abordagem RAW_DOCUMENT.
-                Documento original: %s
-                Caminho do arquivo: %s
-                """.formatted(document.getName(), document.getFilePath());
+    public ExtractionInput prepareInput(Document document) {
+        return new ExtractionInput(
+                ExtractionInputType.RAW_FILE,
+                null,
+                document.getFilePath(),
+                "application/pdf",
+                null
+        );
     }
 }

@@ -10,4 +10,8 @@ public interface ExtractionResultRepository extends JpaRepository<ExtractionResu
 
     // Vamos precisar buscar todos os resultados de um documento
     List<ExtractionResult> findByDocumentId(UUID documentId);
+
+    List<ExtractionResult> findByDocumentIdAndExecutionId(UUID documentId, UUID executionId);
+
+    List<ExtractionResult> findByExecutionId(UUID executionId);
 }

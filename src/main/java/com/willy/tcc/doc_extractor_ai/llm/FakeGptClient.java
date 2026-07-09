@@ -1,16 +1,9 @@
 package com.willy.tcc.doc_extractor_ai.llm;
 
 import com.willy.tcc.doc_extractor_ai.enums.LlmModel;
-import org.springframework.stereotype.Component;
+import com.willy.tcc.doc_extractor_ai.input.ExtractionInput;
 
-/**
- * Implementação simulada do cliente GPT.
- *
- * Neste momento, ela não chama uma API real.
- * Serve apenas para validar o fluxo completo da aplicação antes da integração com Spring AI.
- */
-@Component
-public class FakeGptClient implements LlmClient{
+public class FakeGptClient implements LlmClient {
 
     @Override
     public LlmModel getModel() {
@@ -18,13 +11,7 @@ public class FakeGptClient implements LlmClient{
     }
 
     @Override
-    public String extract(String input) {
-        return """
-                {
-                  "provider": "GPT",
-                  "message": "Resposta simulada do modelo GPT",
-                  "inputReceived": "%s"
-                }
-                """.formatted(input.replace("\n", "\\n").replace("\"", "\\\""));
+    public String extract(String prompt, ExtractionInput input) {
+        return FakeLlmResponseFactory.build("GPT", input);
     }
 }
