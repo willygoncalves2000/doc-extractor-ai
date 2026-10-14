@@ -1,7 +1,10 @@
 package com.willy.tcc.doc_extractor_ai.entity;
 
+import com.willy.tcc.doc_extractor_ai.enums.DocumentType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
@@ -16,6 +19,12 @@ import lombok.Setter;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
+/**
+ * Gabarito manual associado a um documento.
+ *
+ * O groundTruthJson armazena a referencia criada manualmente para comparações
+ * futuras contra os resultados das LLMs.
+ */
 @Entity
 @Table(name = "document_ground_truth")
 @Getter
@@ -31,6 +40,10 @@ public class DocumentGroundTruth {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "document_id", nullable = false)
     private Document document;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "document_type")
+    private DocumentType documentType;
 
     @Column(name = "name", nullable = false)
     private String name;

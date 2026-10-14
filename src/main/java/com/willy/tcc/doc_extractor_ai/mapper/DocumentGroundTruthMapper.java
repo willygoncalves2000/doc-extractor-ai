@@ -1,10 +1,18 @@
 package com.willy.tcc.doc_extractor_ai.mapper;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.willy.tcc.doc_extractor_ai.dto.DocumentGroundTruthResponse;
 import com.willy.tcc.doc_extractor_ai.entity.DocumentGroundTruth;
 
+import java.util.Map;
+
+/**
+ * Converte DocumentGroundTruth para resposta de API.
+ *
+ * O gabarito e persistido como texto para simplicidade, mas retorna como Map
+ * para ser serializado sem conflito entre Jackson 2 e Jackson 3 no Spring Boot.
+ */
 public class DocumentGroundTruthMapper {
 
     private DocumentGroundTruthMapper() {
@@ -17,6 +25,7 @@ public class DocumentGroundTruthMapper {
         return new DocumentGroundTruthResponse(
                 groundTruth.getId(),
                 groundTruth.getDocument().getId(),
+                groundTruth.getDocumentType(),
                 groundTruth.getName(),
                 groundTruth.getDescription(),
                 parseJson(groundTruth.getGroundTruthJson(), objectMapper),
@@ -25,11 +34,12 @@ public class DocumentGroundTruthMapper {
         );
     }
 
-    private static JsonNode parseJson(String value, ObjectMapper objectMapper) {
+    private static Map<String, Object> parseJson(String value, ObjectMapper objectMapper) {
         try {
-            return objectMapper.readTree(value);
+            return objectMapper.readValue(value, new TypeReference<>() {
+            });
         } catch (Exception exception) {
-            return objectMapper.createObjectNode();
+            return Map.of();
         }
     }
 }

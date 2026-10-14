@@ -1,5 +1,6 @@
 package com.willy.tcc.doc_extractor_ai.service;
 
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.willy.tcc.doc_extractor_ai.dto.DocumentGroundTruthCreateRequest;
 import com.willy.tcc.doc_extractor_ai.dto.DocumentGroundTruthResponse;
@@ -10,6 +11,7 @@ import com.willy.tcc.doc_extractor_ai.repository.DocumentGroundTruthRepository;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -37,7 +39,7 @@ class DocumentGroundTruthServiceTest {
         DocumentGroundTruthCreateRequest request = new DocumentGroundTruthCreateRequest(
                 "Gabarito principal",
                 "Criado manualmente",
-                objectMapper.readTree("""
+                objectMapper.readValue("""
                         {
                           "documentType": "curriculo",
                           "fields": [
@@ -47,7 +49,8 @@ class DocumentGroundTruthServiceTest {
                             }
                           ]
                         }
-                        """)
+                        """, new TypeReference<>() {
+                })
         );
 
         when(documentService.findById(documentId)).thenReturn(document);
@@ -57,27 +60,27 @@ class DocumentGroundTruthServiceTest {
 
         assertThat(response.documentId()).isEqualTo(documentId);
         assertThat(response.name()).isEqualTo("Gabarito principal");
-        assertThat(response.groundTruthJson().get("documentType").asText()).isEqualTo("curriculo");
+        assertThat(response.groundTruthJson().get("documentType")).isEqualTo("curriculo");
         assertThat(response.createdAt()).isNotNull();
         assertThat(response.updatedAt()).isNotNull();
         verify(repository).save(any(DocumentGroundTruth.class));
     }
 
     @Test
-    void shouldRejectNonObjectGroundTruthJson() throws Exception {
+    void shouldRejectEmptyGroundTruthJson() {
         UUID documentId = UUID.randomUUID();
         Document document = Document.builder().id(documentId).build();
         DocumentGroundTruthCreateRequest request = new DocumentGroundTruthCreateRequest(
                 "Gabarito invalido",
                 null,
-                objectMapper.readTree("[\"email\"]")
+                Map.of()
         );
 
         when(documentService.findById(documentId)).thenReturn(document);
 
         assertThatThrownBy(() -> service.create(documentId, request))
                 .isInstanceOf(BadRequestException.class)
-                .hasMessageContaining("objeto JSON");
+                .hasMessageContaining("JSON valido");
     }
 
     @Test
@@ -97,6 +100,6 @@ class DocumentGroundTruthServiceTest {
         List<DocumentGroundTruthResponse> response = service.listByDocument(documentId);
 
         assertThat(response).hasSize(1);
-        assertThat(response.getFirst().groundTruthJson().get("fields").isArray()).isTrue();
+        assertThat(response.getFirst().groundTruthJson().get("fields")).isInstanceOf(List.class);
     }
 }

@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -53,34 +54,28 @@ class ExtractionMetricsServiceTest {
                         .approach(ExtractionApproach.OCR_TEXT)
                         .status(ExtractionResultStatus.SUCCESS)
                         .inputType(ExtractionInputType.TEXT)
+                        .ocrProvider(com.willy.tcc.doc_extractor_ai.enums.OcrProvider.GOOGLE_VISION)
+                        .ocrCacheHit(true)
                         .preparedInputSize(1000)
                         .resultJson("""
                                 {
-                                  "documentType": "invoice",
+                                  "documentType": "CNH",
                                   "documentTypeConfidence": 0.8,
-                                  "summary": "Documento de teste",
-                                  "fields": [
-                                    {
-                                      "name": "code",
-                                      "label": "Codigo",
-                                      "value": "ABC-123",
-                                      "type": "identifier",
-                                      "confidence": 0.9,
-                                      "evidence": "Codigo ABC-123",
-                                      "page": 1
-                                    },
-                                    {
-                                      "name": "missing",
-                                      "label": "Ausente",
-                                      "value": null,
-                                      "type": "text",
-                                      "confidence": 0.5,
-                                      "evidence": null,
-                                      "page": null
-                                    }
-                                  ],
-                                  "tables": [],
-                                  "relationships": [],
+                                  "data": {
+                                    "nome": "Maria Silva",
+                                    "cpf": "12345678901",
+                                    "dataNascimento": null
+                                  },
+                                  "evidence": {
+                                    "nome": "Nome: Maria Silva",
+                                    "cpf": null,
+                                    "dataNascimento": null
+                                  },
+                                  "confidence": {
+                                    "nome": 0.9,
+                                    "cpf": 0.8,
+                                    "dataNascimento": 0.0
+                                  },
                                   "warnings": ["Campo incerto"]
                                 }
                                 """)
@@ -96,12 +91,13 @@ class ExtractionMetricsServiceTest {
         assertThat(response.averageResponseTimeMs()).isEqualTo(2500.0);
         assertThat(response.groups()).hasSize(1);
         assertThat(response.results()).hasSize(1);
-        assertThat(response.results().getFirst().documentType()).isEqualTo("invoice");
-        assertThat(response.results().getFirst().fieldCount()).isEqualTo(2);
+        assertThat(response.results().getFirst().documentType()).isEqualTo("CNH");
+        assertThat(response.results().getFirst().ocrCacheHit()).isTrue();
+        assertThat(response.results().getFirst().fieldCount()).isEqualTo(3);
         assertThat(response.results().getFirst().warningCount()).isEqualTo(1);
         assertThat(response.results().getFirst().fieldsWithoutEvidence()).isEqualTo(1);
         assertThat(response.results().getFirst().fieldsWithNullValue()).isEqualTo(1);
-        assertThat(response.results().getFirst().averageFieldConfidence()).isEqualTo(0.7);
+        assertThat(response.results().getFirst().averageFieldConfidence()).isCloseTo(0.5666, within(0.0001));
         verify(documentService).findById(documentId);
     }
 }

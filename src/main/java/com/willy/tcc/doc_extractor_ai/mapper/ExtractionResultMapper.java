@@ -8,6 +8,12 @@ import com.willy.tcc.doc_extractor_ai.entity.ExtractionResult;
 
 import java.util.Map;
 
+/**
+ * Converte resultados de extracao para DTOs de resposta.
+ *
+ * O resultJson e armazenado como texto no banco, mas e devolvido como objeto JSON
+ * para facilitar a leitura no Postman e o consumo por outros clientes.
+ */
 public class ExtractionResultMapper {
 
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
@@ -24,6 +30,8 @@ public class ExtractionResultMapper {
                 result.getApproach(),
                 result.getStatus(),
                 result.getInputType(),
+                result.getOcrProvider(),
+                result.getOcrCacheHit(),
                 result.getPreparedInputPreview(),
                 result.getPreparedInputSize(),
                 parseResultJson(result.getResultJson()),
@@ -42,6 +50,7 @@ public class ExtractionResultMapper {
             return OBJECT_MAPPER.readValue(resultJson, new TypeReference<Map<String, Object>>() {
             });
         } catch (JsonProcessingException exception) {
+            // Mantem compatibilidade com registros antigos ou corrompidos sem quebrar a listagem.
             return Map.of(
                     "raw", resultJson,
                     "parseError", "Stored result is not valid JSON"

@@ -1,6 +1,8 @@
 package com.willy.tcc.doc_extractor_ai.enums;
 
-// Representa as 3 abordagens para extração de dados
+/**
+ * Abordagens comparadas no experimento de extracao.
+ */
 public enum ExtractionApproach {
     RAW_DOCUMENT,
     OCR_TEXT,

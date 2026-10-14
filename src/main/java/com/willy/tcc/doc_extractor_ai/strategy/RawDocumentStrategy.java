@@ -7,10 +7,11 @@ import com.willy.tcc.doc_extractor_ai.input.ExtractionInput;
 import org.springframework.stereotype.Component;
 
 /**
- * Strategy responsável pela abordagem de documento bruto.
+ * Abordagem RAW_DOCUMENT.
  *
- * Nesta abordagem, não extraímos texto previamente.
- * O arquivo original será enviado futuramente para uma LLM multimodal.
+ * Representa o envio do arquivo original. A strategy registra caminho e MIME type;
+ * cada cliente LLM decide se consegue transformar esses metadados em uma chamada
+ * multimodal real, como a Gemma local faz com imagens e PDFs renderizados.
  */
 @Component
 public class RawDocumentStrategy implements ExtractionInputStrategy {
@@ -26,7 +27,9 @@ public class RawDocumentStrategy implements ExtractionInputStrategy {
                 ExtractionInputType.RAW_FILE,
                 null,
                 document.getFilePath(),
-                "application/pdf",
+                document.getContentType(),
+                null,
+                null,
                 null
         );
     }

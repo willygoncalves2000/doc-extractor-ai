@@ -1,9 +1,13 @@
 package com.willy.tcc.doc_extractor_ai.dto;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 
+import java.util.Map;
+
+/**
+ * Corpo da requisicao para cadastrar um gabarito manual de documento.
+ */
 public record DocumentGroundTruthCreateRequest(
         @NotBlank
         String name,
@@ -11,6 +15,6 @@ public record DocumentGroundTruthCreateRequest(
         String description,
 
         @NotNull
-        JsonNode groundTruthJson
+        Map<String, Object> groundTruthJson
 ) {
 }

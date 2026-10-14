@@ -6,6 +6,9 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
+/**
+ * Resumo de uma rodada de extracao, incluindo todos os resultados gerados.
+ */
 public record ExtractionExecutionResponse(
         UUID executionId,
         UUID documentId,

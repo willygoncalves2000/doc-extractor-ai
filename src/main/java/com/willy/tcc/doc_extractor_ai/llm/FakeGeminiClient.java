@@ -2,9 +2,13 @@ package com.willy.tcc.doc_extractor_ai.llm;
 
 import com.willy.tcc.doc_extractor_ai.enums.LlmModel;
 import com.willy.tcc.doc_extractor_ai.input.ExtractionInput;
-import org.springframework.stereotype.Component;
+import com.willy.tcc.doc_extractor_ai.profile.ExtractionProfile;
 
-@Component
+/**
+ * Cliente Gemini simulado.
+ *
+ * Mantem o modelo no fluxo comparativo enquanto a integracao real ainda nao foi plugada.
+ */
 public class FakeGeminiClient implements LlmClient {
 
     @Override
@@ -13,7 +17,7 @@ public class FakeGeminiClient implements LlmClient {
     }
 
     @Override
-    public String extract(String prompt, ExtractionInput input) {
-        return FakeLlmResponseFactory.build("GEMINI", input);
+    public String extract(String prompt, ExtractionInput input, ExtractionProfile profile) {
+        return FakeLlmResponseFactory.build("GEMINI", input, profile);
     }
 }

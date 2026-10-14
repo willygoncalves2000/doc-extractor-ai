@@ -4,6 +4,9 @@ import com.willy.tcc.doc_extractor_ai.dto.DocumentResponse;
 import com.willy.tcc.doc_extractor_ai.dto.DocumentUploadResponse;
 import com.willy.tcc.doc_extractor_ai.entity.Document;
 
+/**
+ * Converte a entidade Document para DTOs expostos pela API.
+ */
 public class DocumentMapper {
 
     private DocumentMapper() {

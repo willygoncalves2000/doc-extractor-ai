@@ -52,7 +52,11 @@ Body JSON:
 }
 ```
 
-Importante: nao inclua `RAW_DOCUMENT` nesse primeiro teste real. A abordagem de documento puro ainda nao envia o PDF como multimodal; ela so passa metadados do arquivo.
+Importante: para um primeiro teste real barato, prefira `OCR_TEXT`.
+`RAW_DOCUMENT` agora envia midia multimodal via Spring AI; imagens sao anexadas
+diretamente e PDFs sao renderizados como imagens antes do envio. Isso tende a
+consumir mais tokens/tempo do que `OCR_TEXT`, especialmente em PDFs com DPI alto
+ou varias paginas.
 
 ## 5. Resultado esperado
 

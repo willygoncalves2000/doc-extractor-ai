@@ -14,12 +14,22 @@ import java.io.UncheckedIOException;
 import java.util.List;
 import java.util.Locale;
 
+/**
+ * Extrai conteúdo textual de PDFs usando Apache PDFBox.
+ *
+ * Este serviço sustenta as abordagens OCR_TEXT e OCR_WITH_COORDINATES.
+ * Na prática, para PDFs com camada textual, usamos o texto embutido no arquivo;
+ * para PDFs escaneados puros, uma etapa futura poderá integrar OCR real por imagem.
+ */
 @Service
 @RequiredArgsConstructor
 public class PdfTextExtractionService {
 
     private final TextNormalizationService textNormalizationService;
 
+    /**
+     * Extrai texto corrido do PDF, usado na abordagem OCR_TEXT.
+     */
     public String extractText(String filePath) {
         try (PDDocument document = loadDocument(filePath)) {
             PDFTextStripper stripper = new PDFTextStripper();
@@ -55,6 +65,10 @@ public class PdfTextExtractionService {
         return Loader.loadPDF(file);
     }
 
+    /**
+     * PDFTextStripper customizado para capturar texto e caixa aproximada de cada trecho.
+     * O resultado vira JSON para que a LLM consiga usar layout e proximidade visual.
+     */
     private static class CoordinateTextStripper extends PDFTextStripper {
 
         private final StringBuilder json = new StringBuilder("[");
@@ -79,6 +93,7 @@ public class PdfTextExtractionService {
             float maxX = 0;
             float maxY = 0;
 
+            // Calcula uma caixa envolvente simples a partir das posições dos caracteres.
             for (TextPosition position : textPositions) {
                 minX = Math.min(minX, position.getXDirAdj());
                 minY = Math.min(minY, position.getYDirAdj());

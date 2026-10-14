@@ -1,18 +1,21 @@
 package com.willy.tcc.doc_extractor_ai.input;
 
 import com.willy.tcc.doc_extractor_ai.enums.ExtractionInputType;
+import com.willy.tcc.doc_extractor_ai.enums.OcrProvider;
 
 /**
- * Representa a entrada preparada que será enviada para uma LLM.
+ * Representa a entrada preparada que sera enviada para uma LLM.
  *
- * Essa estrutura permite que o pipeline trabalhe com diferentes tipos de entrada,
- * sem assumir que tudo será apenas texto.
+ * O record suporta os tres formatos do experimento:
+ * arquivo bruto, texto extraido e texto estruturado com coordenadas.
  */
 public record ExtractionInput(
         ExtractionInputType type,
         String text,
         String filePath,
         String mimeType,
-        String structuredContent
+        String structuredContent,
+        OcrProvider ocrProvider,
+        Boolean ocrCacheHit
 ) {
 }

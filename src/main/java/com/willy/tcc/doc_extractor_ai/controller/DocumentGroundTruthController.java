@@ -17,6 +17,12 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 import java.util.UUID;
 
+/**
+ * API para gabaritos manuais de um documento.
+ *
+ * Esses gabaritos serao usados para avaliar futuramente se os resultados das LLMs
+ * encontraram os dados corretos.
+ */
 @RestController
 @RequestMapping("/documents/{documentId}/ground-truths")
 @RequiredArgsConstructor
@@ -24,6 +30,9 @@ public class DocumentGroundTruthController {
 
     private final DocumentGroundTruthService service;
 
+    /**
+     * Cadastra um novo gabarito manual para o documento informado.
+     */
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public DocumentGroundTruthResponse create(
@@ -33,6 +42,9 @@ public class DocumentGroundTruthController {
         return service.create(documentId, request);
     }
 
+    /**
+     * Lista os gabaritos existentes de um documento, do mais recente para o mais antigo.
+     */
     @GetMapping
     public List<DocumentGroundTruthResponse> listByDocument(@PathVariable UUID documentId) {
         return service.listByDocument(documentId);

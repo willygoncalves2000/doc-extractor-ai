@@ -1,15 +1,22 @@
 package com.willy.tcc.doc_extractor_ai.exception;
 
 import jakarta.servlet.http.HttpServletRequest;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.converter.HttpMessageConversionException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import java.time.LocalDateTime;
 
+/**
+ * Traduz exceções da aplicação em respostas HTTP padronizadas.
+ */
 @RestControllerAdvice
+@Slf4j
 public class GlobalExceptionHandler {
 
     @ExceptionHandler(ResourceNotFoundException.class)
@@ -33,6 +40,7 @@ public class GlobalExceptionHandler {
             MethodArgumentNotValidException exception,
             HttpServletRequest request
     ) {
+        // Retorna o primeiro erro de validação para manter a resposta objetiva no Postman.
         String message = exception.getBindingResult().getFieldErrors()
                 .stream()
                 .findFirst()
@@ -42,11 +50,23 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.BAD_REQUEST, message, request);
     }
 
+    @ExceptionHandler({
+            HttpMessageNotReadableException.class,
+            HttpMessageConversionException.class
+    })
+    public ResponseEntity<ApiErrorResponse> handleInvalidJson(
+            Exception exception,
+            HttpServletRequest request
+    ) {
+        return build(HttpStatus.BAD_REQUEST, "JSON da requisicao invalido ou incompatível com o formato esperado", request);
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiErrorResponse> handleUnexpected(
             Exception exception,
             HttpServletRequest request
     ) {
+        log.error("Erro inesperado ao processar {} {}", request.getMethod(), request.getRequestURI(), exception);
         return build(HttpStatus.INTERNAL_SERVER_ERROR, "Erro interno da aplicacao", request);
     }
 

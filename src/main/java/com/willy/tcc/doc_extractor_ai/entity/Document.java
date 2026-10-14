@@ -9,6 +9,12 @@ import lombok.*;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
+/**
+ * Documento enviado pelo usuario.
+ *
+ * Guarda metadados e o caminho do arquivo salvo em disco. As extrações sempre
+ * partem dessa entidade para localizar o PDF original.
+ */
 @Entity
 @Table(name = "document")
 @Getter

@@ -7,6 +7,12 @@ import lombok.*;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
+/**
+ * Representa uma rodada de extração de um documento.
+ *
+ * Uma execução pode gerar vários ExtractionResult, pois combina modelos e abordagens
+ * diferentes na mesma chamada.
+ */
 @Entity
 @Table(name = "extraction_execution")
 @Getter

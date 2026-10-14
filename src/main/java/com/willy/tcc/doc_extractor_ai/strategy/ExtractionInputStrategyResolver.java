@@ -6,6 +6,12 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 
+/**
+ * Seleciona a strategy correta para a abordagem solicitada.
+ *
+ * O Spring injeta todas as implementacoes de ExtractionInputStrategy, e o resolver
+ * escolhe aquela que declara suporte ao enum recebido na requisicao.
+ */
 @Component
 public class ExtractionInputStrategyResolver {
 

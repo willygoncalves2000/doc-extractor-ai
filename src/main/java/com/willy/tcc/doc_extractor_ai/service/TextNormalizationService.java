@@ -5,6 +5,13 @@ import org.springframework.stereotype.Service;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 
+/**
+ * Corrige problemas comuns de encoding no texto extraído dos PDFs.
+ *
+ * Durante os testes, alguns textos em português vinham como mojibake
+ * (ex.: "Goncalves" codificado incorretamente). Centralizar essa regra evita enviar texto corrompido
+ * para a LLM e melhora a legibilidade dos endpoints de debug.
+ */
 @Service
 public class TextNormalizationService {
 
@@ -17,6 +24,7 @@ public class TextNormalizationService {
 
         String normalized = value;
 
+        // Duas passagens cobrem tanto textos quebrados uma vez quanto alguns casos duplamente codificados.
         for (int i = 0; i < 2 && looksMojibaked(normalized); i++) {
             String fixed = new String(normalized.getBytes(WINDOWS_1252), StandardCharsets.UTF_8);
 

@@ -24,6 +24,13 @@ import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+/**
+ * Calcula métricas técnicas e estruturais a partir dos resultados salvos.
+ *
+ * Esta camada não chama LLM. Ela transforma resultados persistidos em dados úteis
+ * para análise experimental: tempo, tamanho do input, quantidade de campos,
+ * warnings, evidências ausentes e agrupamentos por modelo/abordagem.
+ */
 @Service
 @RequiredArgsConstructor
 public class ExtractionMetricsService {
@@ -32,6 +39,9 @@ public class ExtractionMetricsService {
     private final ExtractionResultRepository extractionResultRepository;
     private final ObjectMapper objectMapper;
 
+    /**
+     * Retorna métricas de um documento inteiro ou de uma execução específica.
+     */
     public ExtractionMetricsResponse getMetrics(UUID documentId, UUID executionId) {
         documentService.findById(documentId);
 
@@ -64,7 +74,9 @@ public class ExtractionMetricsService {
 
     private ExtractionResultMetricsResponse toMetrics(ExtractionResult result) {
         JsonNode root = parseResultJson(result.getResultJson());
-        JsonNode fields = arrayOrEmpty(root, "fields");
+        JsonNode data = objectOrEmpty(root, "data");
+        JsonNode evidence = objectOrEmpty(root, "evidence");
+        JsonNode confidence = objectOrEmpty(root, "confidence");
 
         return new ExtractionResultMetricsResponse(
                 result.getId(),
@@ -73,24 +85,25 @@ public class ExtractionMetricsService {
                 result.getApproach(),
                 result.getStatus(),
                 result.getInputType(),
+                result.getOcrProvider(),
+                result.getOcrCacheHit(),
                 result.getResponseTimeMs(),
                 result.getPreparedInputSize(),
                 result.getResultJson() == null ? null : result.getResultJson().length(),
                 textOrNull(root, "documentType"),
                 doubleOrNull(root, "documentTypeConfidence"),
-                fields.size(),
-                arrayOrEmpty(root, "tables").size(),
-                arrayOrEmpty(root, "relationships").size(),
+                data.size(),
                 arrayOrEmpty(root, "warnings").size(),
-                countFieldsWithoutEvidence(fields),
-                countFieldsWithNullValue(fields),
-                averageFieldConfidence(fields),
+                countFieldsWithoutEvidence(data, evidence),
+                countFieldsWithNullValue(data),
+                averageFieldConfidence(confidence),
                 result.getErrorMessage(),
                 result.getCreatedAt()
         );
     }
 
     private List<ExtractionMetricsGroupResponse> buildGroups(List<ExtractionResultMetricsResponse> metrics) {
+        // Agrupar por modelo e abordagem facilita comparar GPT/Gemini/DeepSeek e as três estratégias.
         Map<GroupKey, List<ExtractionResultMetricsResponse>> groups = metrics.stream()
                 .collect(Collectors.groupingBy(result -> new GroupKey(result.model(), result.approach())));
 
@@ -132,6 +145,7 @@ public class ExtractionMetricsService {
         try {
             return objectMapper.readTree(resultJson);
         } catch (Exception exception) {
+            // Resultados antigos ou inválidos não derrubam a tela de métricas; apenas ficam sem campos parseados.
             return objectMapper.createObjectNode();
         }
     }
@@ -141,6 +155,16 @@ public class ExtractionMetricsService {
 
         if (value == null || !value.isArray()) {
             return objectMapper.createArrayNode();
+        }
+
+        return value;
+    }
+
+    private JsonNode objectOrEmpty(JsonNode root, String field) {
+        JsonNode value = root.get(field);
+
+        if (value == null || !value.isObject()) {
+            return objectMapper.createObjectNode();
         }
 
         return value;
@@ -166,13 +190,21 @@ public class ExtractionMetricsService {
         return value.asDouble();
     }
 
-    private int countFieldsWithoutEvidence(JsonNode fields) {
+    private int countFieldsWithoutEvidence(JsonNode data, JsonNode evidence) {
         int count = 0;
 
-        for (JsonNode field : fields) {
-            JsonNode evidence = field.get("evidence");
+        var fieldNames = data.fieldNames();
 
-            if (evidence == null || evidence.isNull() || !StringUtils.hasText(evidence.asText())) {
+        while (fieldNames.hasNext()) {
+            String fieldName = fieldNames.next();
+            JsonNode value = data.get(fieldName);
+            JsonNode evidenceValue = evidence.get(fieldName);
+
+            if (value == null || value.isNull()) {
+                continue;
+            }
+
+            if (evidenceValue == null || evidenceValue.isNull() || !StringUtils.hasText(evidenceValue.asText())) {
                 count++;
             }
         }
@@ -180,11 +212,12 @@ public class ExtractionMetricsService {
         return count;
     }
 
-    private int countFieldsWithNullValue(JsonNode fields) {
+    private int countFieldsWithNullValue(JsonNode data) {
         int count = 0;
+        var fieldNames = data.fieldNames();
 
-        for (JsonNode field : fields) {
-            JsonNode value = field.get("value");
+        while (fieldNames.hasNext()) {
+            JsonNode value = data.get(fieldNames.next());
 
             if (value == null || value.isNull()) {
                 count++;
@@ -194,14 +227,15 @@ public class ExtractionMetricsService {
         return count;
     }
 
-    private Double averageFieldConfidence(JsonNode fields) {
+    private Double averageFieldConfidence(JsonNode confidence) {
         List<Double> confidences = new ArrayList<>();
+        var fieldNames = confidence.fieldNames();
 
-        for (JsonNode field : fields) {
-            JsonNode confidence = field.get("confidence");
+        while (fieldNames.hasNext()) {
+            JsonNode confidenceValue = confidence.get(fieldNames.next());
 
-            if (confidence != null && confidence.isNumber()) {
-                confidences.add(confidence.asDouble());
+            if (confidenceValue != null && confidenceValue.isNumber()) {
+                confidences.add(confidenceValue.asDouble());
             }
         }
 

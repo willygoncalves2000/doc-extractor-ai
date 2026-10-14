@@ -1,32 +1,24 @@
 package com.willy.tcc.doc_extractor_ai.llm;
 
-
 import com.willy.tcc.doc_extractor_ai.enums.LlmModel;
 import com.willy.tcc.doc_extractor_ai.input.ExtractionInput;
+import com.willy.tcc.doc_extractor_ai.profile.ExtractionProfile;
 
 /**
- * Contrato base para qualquer cliente de LLM utilizado pela aplicação.
+ * Contrato base para qualquer cliente de LLM usado pela aplicacao.
  *
- * A ideia é que cada modelo de IA tenha uma implementação própria desse contrato. No futuro, essas implementações
- * poderão usar Spring AI para chamar APIs reais como OpenAI, Gemini e DeepSeek
+ * A arquitetura permite plugar GPT, Gemini, DeepSeek ou clientes fake sem alterar
+ * o fluxo de extracao. Cada implementacao decide como chamar o provedor real.
  */
 public interface LlmClient {
 
     /**
-     * Retorna qual modelo de LLM essa implementação representa.
-     *
-     * Exemplo:
-     * - GPT
-     * - GEMINI
-     * - DEEPSEEK
+     * Modelo atendido por esta implementacao.
      */
     LlmModel getModel();
 
     /**
-     * Executa a extração de dados usando o prompt final e a entrada preparada.
-     *
-     * O prompt contém as instruções textuais.
-     * A entrada preparada pode conter texto, arquivo bruto ou conteúdo estruturado.
+     * Executa a extracao usando o prompt final e a entrada preparada.
      */
-    String extract(String prompt, ExtractionInput input);
+    String extract(String prompt, ExtractionInput input, ExtractionProfile profile);
 }

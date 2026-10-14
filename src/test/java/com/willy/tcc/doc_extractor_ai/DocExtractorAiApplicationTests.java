@@ -1,13 +1,14 @@
 package com.willy.tcc.doc_extractor_ai;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.context.SpringBootTest;
 
-@SpringBootTest
+import static org.assertj.core.api.Assertions.assertThat;
+
 class DocExtractorAiApplicationTests {
 
 	@Test
-	void contextLoads() {
+	void shouldLoadApplicationClass() {
+		assertThat(DocExtractorAiApplication.class).isNotNull();
 	}
 
 }

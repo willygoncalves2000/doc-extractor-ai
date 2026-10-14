@@ -4,12 +4,19 @@ import com.willy.tcc.doc_extractor_ai.enums.ExtractionApproach;
 import com.willy.tcc.doc_extractor_ai.enums.ExtractionInputType;
 import com.willy.tcc.doc_extractor_ai.enums.ExtractionResultStatus;
 import com.willy.tcc.doc_extractor_ai.enums.LlmModel;
+import com.willy.tcc.doc_extractor_ai.enums.OcrProvider;
 import jakarta.persistence.*;
 import lombok.*;
 
 import java.time.LocalDateTime;
 import java.util.UUID;
 
+/**
+ * Resultado individual de uma combinação modelo x abordagem.
+ *
+ * Além do JSON extraído, guarda prompt, input preparado, tempo de resposta e erro,
+ * permitindo auditoria e comparação experimental entre abordagens.
+ */
 @Entity
 @Table(name = "extraction_result")
 @Getter
@@ -34,7 +41,7 @@ public class ExtractionResult {
     @Column(name = "model", nullable = false)
     private LlmModel model;
 
-    @Enumerated(EnumType.STRING)   // Para salvar no banco o texto em vez de numero do index
+    @Enumerated(EnumType.STRING)
     @Column(name = "approach", nullable = false)
     private ExtractionApproach approach;
 
@@ -57,6 +64,13 @@ public class ExtractionResult {
 
     @Column(name = "prepared_input_size")
     private Integer preparedInputSize;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "ocr_provider")
+    private OcrProvider ocrProvider;
+
+    @Column(name = "ocr_cache_hit")
+    private Boolean ocrCacheHit;
 
     @Column(name = "result_json", columnDefinition = "TEXT")
     private String resultJson;

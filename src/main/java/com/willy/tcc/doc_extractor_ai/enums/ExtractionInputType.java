@@ -1,12 +1,7 @@
 package com.willy.tcc.doc_extractor_ai.enums;
 
 /**
- * Representa o tipo de entrada preparada para envio à LLM.
- *
- * Cada abordagem de extração pode gerar uma entrada diferente:
- * - arquivo bruto
- * - texto OCR
- * - texto com coordenadas
+ * Tipo concreto de entrada preparada para a LLM.
  */
 public enum ExtractionInputType {
     RAW_FILE,

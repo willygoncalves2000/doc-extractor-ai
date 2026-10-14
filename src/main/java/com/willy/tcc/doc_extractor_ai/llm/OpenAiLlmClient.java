@@ -1,49 +1,26 @@
 package com.willy.tcc.doc_extractor_ai.llm;
 
 import com.willy.tcc.doc_extractor_ai.enums.LlmModel;
-import com.willy.tcc.doc_extractor_ai.input.ExtractionInput;
+import com.willy.tcc.doc_extractor_ai.service.VisualDocumentMediaService;
 import org.springframework.ai.chat.client.ChatClient;
-import org.springframework.context.annotation.Primary;
-import org.springframework.stereotype.Component;
 
 /**
- * Cliente real para chamadas ao modelo GPT via Spring AI.
+ * Cliente real para chamadas ao GPT via Spring AI/OpenAI.
  *
- * Esta implementação substitui o cliente fake do GPT e usa o ChatClient
- * do Sprint AI para enviar prompts à API da OpenAI.
+ * Ele fica separado dos clientes fake para que possamos testar o pipeline sem
+ * gastar tokens e habilitar chamadas reais apenas por configuracao.
  */
-public class OpenAiLlmClient implements LlmClient {
-
-    private final ChatClient chatClient;
+public class OpenAiLlmClient extends SpringAiMultimodalLlmClient {
 
     /**
-     * O Spring AI fornece automaticamente um ChatClient.Builder
-     * quando a dependência e a API key estão configuradas corretamente.
+     * O Spring AI fornece o builder quando a dependencia e a API key estao configuradas.
      */
-    public OpenAiLlmClient(ChatClient.Builder builder) {
-        this.chatClient = builder.build();
+    public OpenAiLlmClient(ChatClient.Builder builder, VisualDocumentMediaService visualDocumentMediaService) {
+        super(builder.build(), visualDocumentMediaService);
     }
 
-    /**
-     * Informa ao resolver que esta implementação atende ao modelo GPT.
-     */
     @Override
     public LlmModel getModel() {
         return LlmModel.GPT;
-    }
-
-    /**
-     * Envia o prompt textual para o modelo GPT.
-     *
-     * Neste primeiro momento, mesmo recebendo ExtractionInput,
-     * usamos apenas o prompt textual. O envio de arquivo bruto
-     * será tratado depois, quando implementarmos multimodal.
-     */
-    @Override
-    public String extract(String prompt, ExtractionInput input) {
-        return chatClient
-                .prompt(prompt)
-                .call()
-                .content();
     }
 }

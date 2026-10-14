@@ -6,10 +6,10 @@ import org.springframework.stereotype.Component;
 import java.util.List;
 
 /**
- * Responsável por selecionar o cliente LLM correto de acordo com o modelo solicitado
+ * Seleciona o cliente LLM correto para o modelo solicitado.
  *
- * O Spring injeta automaticamente todas as classes que implementam LlmClient, como FakeGptClient, FakeGeminiClient,
- * e FakeDeepSeekClient.
+ * O Spring injeta todas as implementacoes de LlmClient; este resolver evita
+ * condicionais espalhadas pelo codigo principal de extracao.
  */
 @Component
 public class LlmClientResolver {
@@ -21,15 +21,12 @@ public class LlmClientResolver {
     }
 
     /**
-     * Localiza o cliente correspondente ao modelo informado.
-     *
-     * @param model modelo solicitado na extração
-     * @return implementação de LlmClient correspondente
+     * Localiza o cliente correspondente ao modelo informado na requisicao.
      */
     public LlmClient resolve(LlmModel model) {
         return clients.stream()
                 .filter(client -> client.getModel() == model)
                 .findFirst()
-                .orElseThrow(() -> new RuntimeException("Cliente LLM não encontrado para o modelo: " + model));
+                .orElseThrow(() -> new RuntimeException("Cliente LLM nao encontrado para o modelo: " + model));
     }
 }
